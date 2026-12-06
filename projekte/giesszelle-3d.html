@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gießzelle 3D-Modell</title>
+<style>
+/* VOICE: sachlich, technisch, wie ein Anlagenviewer
+   IDEA: Leitstand-Ansicht einer Gießzelle
+   PICTURE: das 3D-Modell selbst, füllt den Bildschirm
+   COLOUR and TYPE: helle Hallenfläche, Tinte dunkel, ein Teal als Akzent; Inter
+   LAYOUT: schmale Kopfleiste, Bühne darunter, Steuerung als Overlay auf der Bühne */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#121416);--ink:light-dark(#1b1d20,#eceae4);--mute:light-dark(#5d6168,#a3a7ad);--line:light-dark(#d9d6cd,#2b2f33);--panel:light-dark(rgba(255,255,255,.94),rgba(24,27,30,.94));--acc:#0b5d63;--accbg:light-dark(#dcefee,#123b3e);--accink:light-dark(#0b5d63,#9fe1db)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--mute)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--accbg);color:var(--accink);border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(2vw,12px);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;font-weight:500;margin:0;flex:1 1 260px;text-wrap:balance}
+header small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+</style>
+<header>
+<h1>Zylinderkopf-Gießzelle – Sicherheitskonzept in 3D<small>Gruppe 2 · Entwurf, nicht maßstäblich · Ziehen zum Drehen, Scrollen zum Zoomen</small></h1>
+<button id="bFull" aria-label="Vollbild umschalten">Vollbild (F)</button>
+</header>
+
+<style>
+#stage{position:relative;flex:1;min-height:420px;background:#eceae4;overflow:hidden;cursor:grab}
+#stage:fullscreen,#stage.max{position:fixed;inset:0;z-index:50;min-height:0}
+#stage canvas{display:block;width:100%;height:100%}
+.ov{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink)}
+#ctl{top:12px;left:12px;right:12px;display:flex;flex-direction:column;gap:8px;max-width:760px}
+#ctl .lab{font-size:13px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+#status{font-size:14px;line-height:1.45}
+#view{bottom:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:calc(100% - 24px)}
+#legend{bottom:12px;left:12px;display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:12px;color:var(--mute)}
+#legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+#hide{position:absolute;top:12px;right:12px}
+#stage.clean .ov{display:none}
+@media(max-width:700px){#legend{display:none}#ctl{right:12px}}
+</style>
+<main id="stage">
+<div class="ov" id="ctl">
+<div class="lab">Stoppbedingung (Tasten 1–7)</div>
+<div class="row" id="states">
+<button data-s="auto">1 Automatik</button>
+<button data-s="t15">2 T1 / T5 offen</button>
+<button data-s="t2">3 T2 offen</button>
+<button data-s="t3">4 T3 offen</button>
+<button data-s="t4">5 T4 offen</button>
+<button data-s="lv">6 Lichtvorhang</button>
+<button data-s="estop">7 Not-Halt</button>
+</div>
+<div id="status"></div>
+</div>
+<div class="ov" id="legend">
+<span><i style="background:#F0997B"></i>Thermisch + mechanisch</span>
+<span><i style="background:#AFA9EC"></i>Mechanisch (Bewegung)</span>
+<span><i style="background:#EF9F27"></i>Auffang-/Spritzschutzwanne</span>
+<span><i style="background:#D3D1C7"></i>Außerhalb Schutzbereich</span>
+<span><i style="background:rgba(226,75,74,.45)"></i>Stillgesetzt</span>
+<span><i style="background:#639922"></i>Tür freigegeben</span>
+<span><i style="background:#E24B4A;border-radius:50%"></i>Not-Halt</span>
+<span><i style="background:#378ADD"></i>Quittierung / Kernschleuse</span>
+<span><i style="background:#BA7517;height:3px;vertical-align:2px"></i>Aluminium</span>
+<span><i style="background:#A32D2D;height:3px;vertical-align:2px"></i>Zylinderkopf</span>
+<span><i style="background:#185FA5;height:3px;vertical-align:2px"></i>Sandkerne</span>
+<span><i style="background:#639922;height:3px;vertical-align:2px"></i>Fluchtweg</span>
+</div>
+<div class="ov" id="view">
+<button id="bFence">Zaun aus</button>
+<button id="bSafety">Sicherheit aus</button>
+<button id="bFlow">Fluss aus</button>
+<button id="bLabels">Beschriftung aus</button>
+<button id="bSpin">Drehen</button>
+<button id="bReset">Ansicht zurück</button>
+<button id="bClean">Bedienelemente aus (H)</button>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const stage=document.getElementById('stage');
+const W=()=>stage.clientWidth,H=()=>stage.clientHeight;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setClearColor(0xeceae4);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(W(),H());stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,W()/H(),0.1,200);
+const home=new THREE.Vector3(3,15,16);const tgt=new THREE.Vector3(0,0,-0.2);camera.position.copy(home);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.copy(tgt);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2.05;controls.autoRotateSpeed=0.6;
+scene.add(new THREE.HemisphereLight(0xffffff,0x888888,0.85));
+const dl=new THREE.DirectionalLight(0xffffff,0.6);dl.position.set(6,14,8);scene.add(dl);
+const X=p=>(p-1000)/100,Z=p=>(p-650)/100;
+const G={fence:new THREE.Group(),safety:new THREE.Group(),flow:new THREE.Group(),labels:new THREE.Group()};
+Object.values(G).forEach(g=>scene.add(g));
+const mat=(c,o)=>new THREE.MeshLambertMaterial({color:c,transparent:o!==undefined,opacity:o===undefined?1:o});
+function box(x1,z1,x2,z2,h,c,y0,o,grp){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(X(x2)-X(x1)),h,Math.abs(Z(z2)-Z(z1))),mat(c,o));m.position.set((X(x1)+X(x2))/2,(y0||0)+h/2,(Z(z1)+Z(z2))/2);(grp||scene).add(m);return m;}
+function sprite(t,sub){const c=document.createElement('canvas');c.width=512;c.height=sub?150:96;const g=c.getContext('2d');g.fillStyle='rgba(255,255,255,0.93)';g.strokeStyle='#444441';g.lineWidth=3;g.beginPath();g.roundRect?g.roundRect(4,4,504,c.height-8,18):g.rect(4,4,504,c.height-8);g.fill();g.stroke();g.fillStyle='#2C2C2A';g.font='500 42px Inter, sans-serif';g.textAlign='center';g.fillText(t,256,sub?62:64);if(sub){g.fillStyle='#5F5E5A';g.font='32px Inter, sans-serif';g.fillText(sub,256,114);}const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(2.4,2.4*c.height/512,1);s.renderOrder=10;G.labels.add(s);return s;}
+function label(t,x,y,z,sub){const s=sprite(t,sub);s.position.set(X(x),y,Z(z));return s;}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,13.4),mat(0xF1EFE8,0.7));floor.rotation.x=-Math.PI/2;floor.position.set(0,-0.01,-0.4);scene.add(floor);
+box(55,0,75,1150,2.6,0x888780);label('Hallenwand',65,3.1,30);
+box(866,370,1493,397,0.12,0xEF9F27,0,0.8);
+box(558,418,840,673,0.12,0xEF9F27,0,0.8);
+box(982,418,1263,673,0.12,0xEF9F27,0,0.8);
+box(1460,210,1840,590,0.12,0xEF9F27,0,0.8);
+box(555,80,885,190,0.12,0xEF9F27,0,0.8);
+box(197,225,1493,370,0.35,0xAFA9EC);
+box(197,285,1493,310,0.12,0x534AB7,0.35);
+box(570,95,870,175,0.6,0xF0997B,0.12);
+box(570,95,580,175,0.35,0x993C1D,0.72);box(860,95,870,175,0.35,0x993C1D,0.72);
+for(let i=0;i<4;i++){box(592+i*68,108,648+i*68,162,0.3,0xD85A30,0.72);}
+label('Abdampfplätze',720,1.7,120,'heiße Gussteile');
+function robot(px,pz,c){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.55,0.5,24),mat(c));b.position.y=0.6;g.add(b);const a1=new THREE.Mesh(new THREE.BoxGeometry(0.3,1.6,0.3),mat(c));a1.position.set(0,1.6,0);g.add(a1);const a2=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.25,0.25),mat(c));a2.position.set(0.7,2.35,0);g.add(a2);const t=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.5,0.2),mat(0x444441));t.position.set(1.45,2.1,0);g.add(t);g.position.set(X(px),0,Z(pz));g.rotation.y=-Math.PI/2;scene.add(g);return g;}
+const r1=robot(420,297,0x7F77DD);
+const r4=robot(1420,297,0xD85A30);
+const ladle=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.15,0.3,16),mat(0xBA7517));ladle.position.set(1.45,1.75,0);r4.add(ladle);
+const tag1=sprite('Z1','Entnahmeroboter'),tag4=sprite('Z4','Gießroboter');
+label('Linearachse PA02',240,1.0,297);
+const drums=[];
+function caster(x1,x2,name){box(x1,435,x2,657,1.1,0xF0997B);const d=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,1.9,24),mat(0x993C1D));d.rotation.z=Math.PI/2;const g=new THREE.Group();g.add(d);const s=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.2,0.2),mat(0xF5C4B3));g.add(s);g.position.set((X(x1)+X(x2))/2,2.05,Z(546));scene.add(g);drums.push(g);label(name,(x1+x2)/2,3.5,600,'PA01');}
+caster(575,823,'Z2 Rotacaster 1');caster(998,1247,'Z3 Rotacaster 2');
+const turn=new THREE.Group();turn.position.set(X(1650),0,Z(400));scene.add(turn);
+const plate=new THREE.Mesh(new THREE.CylinderGeometry(1.75,1.75,0.4,48),mat(0xF0997B));plate.position.y=0.32;turn.add(plate);
+const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.5,16),mat(0x185FA5));hub.position.y=0.6;turn.add(hub);
+for(let i=0;i<3;i++){const a=i*Math.PI*2/3;const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.5,0.9,28),mat(0x5F5E5A));pot.position.set(Math.cos(a)*1.0,0.95,Math.sin(a)*1.0);turn.add(pot);const m=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.04,24),new THREE.MeshBasicMaterial({color:0xFAC775}));m.position.set(Math.cos(a)*1.0,1.41,Math.sin(a)*1.0);turn.add(m);}
+label('Z5 Ofen',1700,2.6,470,'Al flüssig');
+box(342,430,531,882,0.7,0xAFA9EC);
+for(let i=0;i<6;i++){box(352,450+i*70,521,470+i*70,0.06,0x534AB7,0.7);}
+label('Z6 Austrag',436,1.7,760,'PA05');
+box(667,758,1167,855,1.0,0xD3D1C7);label('PA03 Bedienbereich',917,1.9,830,'außerhalb Zaun');
+box(108,940,298,1076,1.2,0xD3D1C7);label('PA04 Hydraulik',203,2.1,1008,'außerhalb Zaun');
+const FH=2.0;
+function fenceLine(arr){for(let i=0;i<arr.length-1;i++){const a=arr[i],b=arr[i+1];const x1=X(a[0]),z1=Z(a[1]),x2=X(b[0]),z2=Z(b[1]);const L=Math.hypot(x2-x1,z2-z1);const solid=(a[1]===685&&b[1]===685);const p=new THREE.Mesh(new THREE.BoxGeometry(L,FH,0.04),mat(solid?0x888780:0x5F5E5A,solid?0.5:0.16));p.position.set((x1+x2)/2,FH/2,(z1+z2)/2);p.rotation.y=-Math.atan2(z2-z1,x2-x1);G.fence.add(p);const rail=new THREE.Mesh(new THREE.BoxGeometry(L,0.05,0.06),mat(0x444441));rail.position.set((x1+x2)/2,FH,(z1+z2)/2);rail.rotation.y=p.rotation.y;G.fence.add(rail);[a,b].forEach(q=>{const po=new THREE.Mesh(new THREE.BoxGeometry(0.08,FH,0.08),mat(0x444441));po.position.set(X(q[0]),FH/2,Z(q[1]));G.fence.add(po);});}}
+fenceLine([[165,60],[1858,60],[1858,618],[1290,618],[1290,685],[550,685],[550,1040]]);
+fenceLine([[318,1040],[318,400],[165,400],[165,60]]);
+fenceLine([[550,397],[550,685]]);fenceLine([[910,397],[910,685]]);fenceLine([[1290,397],[1290,618]]);
+const doorM={};
+[[268,415,60,'T1'],[1275,1420,60,'T5'],[1625,1740,618,'T4'],[658,775,685,'T2'],[1000,1115,685,'T3']].forEach(d=>{doorM[d[3]]=box(d[0],d[2]-6,d[1],d[2]+6,FH+0.05,0x2C2C2A,0,undefined,G.fence);label(d[3],(d[0]+d[1])/2,2.45,d[2]);});
+[[575,632],[1192,1250]].forEach((k,i)=>{box(k[0],670,k[1],705,0.9,0x378ADD,0.4,undefined,G.safety);label('KS'+(i+1),(k[0]+k[1])/2,1.7,725);});
+for(let h=0.3;h<=1.8;h+=0.3){const l=new THREE.Mesh(new THREE.BoxGeometry(X(550)-X(318),0.025,0.025),new THREE.MeshBasicMaterial({color:0xE24B4A}));l.position.set((X(318)+X(550))/2,h,Z(1040));G.safety.add(l);}
+[318,550].forEach(x=>{const p=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.9,0.12),mat(0xA32D2D));p.position.set(X(x),0.95,Z(1040));G.safety.add(p);});
+label('Lichtvorhang + Muting',434,2.4,1040);
+function estop(px,pz){const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.1,8),mat(0x888780));p.position.set(X(px),0.55,Z(pz));G.safety.add(p);const b=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.14,20),mat(0xEF9F27));b.position.set(X(px),1.15,Z(pz));G.safety.add(b);const r=new THREE.Mesh(new THREE.SphereGeometry(0.12,16,12),mat(0xE24B4A));r.position.set(X(px),1.25,Z(pz));G.safety.add(r);}
+[[458,25],[1466,25],[1770,650],[800,720],[1141,720],[696,806],[1136,806],[583,1016],[203,1110]].forEach(e=>estop(e[0],e[1]));
+function reset(px,pz){const b=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.22,0.22),mat(0x378ADD));b.position.set(X(px),1.15,Z(pz));G.safety.add(b);const p=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.05,8),mat(0x888780));p.position.set(X(px),0.52,Z(pz));G.safety.add(p);}
+[[505,25],[1513,25],[1815,650],[845,720],[1180,720]].forEach(r=>reset(r[0],r[1]));
+function route(a,b){const x1=X(a[0]),z1=Z(a[1]),x2=X(b[0]),z2=Z(b[1]);const L=Math.hypot(x2-x1,z2-z1);const n=Math.floor(L/0.45);for(let i=0;i<n;i++){const t=(i+0.25)/n;const d=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.03,0.08),new THREE.MeshBasicMaterial({color:0x639922}));d.position.set(x1+(x2-x1)*t,0.02,z1+(z2-z1)*t);d.rotation.y=-Math.atan2(z2-z1,x2-x1);G.safety.add(d);}}
+route([270,-10],[100,-10]);route([1435,-10],[1910,-10]);route([667,1000],[1910,1000]);route([1850,665],[1910,665]);
+label('Fluchtweg → Hallenausgang',1400,0.6,1060);
+function flow(path,c,y,dotc){const v=path.map(p=>new THREE.Vector3(X(p[0]),y,Z(p[1])));const curve=new THREE.CatmullRomCurve3(v,false,'catmullrom',0.1);const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,80,0.055,8,false),new THREE.MeshBasicMaterial({color:c})));const e=v[v.length-1],p=v[v.length-2];const cone=new THREE.Mesh(new THREE.ConeGeometry(0.19,0.42,12),new THREE.MeshBasicMaterial({color:c}));cone.position.copy(e);cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),e.clone().sub(p).normalize());g.add(cone);const dot=new THREE.Mesh(new THREE.SphereGeometry(0.14,14,10),new THREE.MeshBasicMaterial({color:dotc}));g.add(dot);G.flow.add(g);return {curve,g,dot,u:Math.random()};}
+const F={
+al2:flow([[1540,345],[1300,342],[770,342],[740,450]],0xBA7517,3.15,0xFAC775),
+al3:flow([[1540,358],[1300,358],[1175,358],[1160,450]],0xBA7517,3.0,0xFAC775),
+zk2:flow([[660,450],[660,300],[650,200],[640,150]],0xA32D2D,2.6,0xF09595),
+zk3:flow([[1070,450],[1060,280],[900,262],[790,200],[770,150]],0xA32D2D,2.75,0xF09595),
+out:flow([[600,140],[520,200],[440,290],[436,470],[436,900],[436,1130]],0xA32D2D,2.3,0xF09595),
+s1:flow([[603,980],[603,700]],0x185FA5,0.6,0x85B7EB),
+s2:flow([[1220,980],[1220,700]],0x185FA5,0.6,0x85B7EB)};
+function vol(x1,z1,x2,z2){const m=box(x1,z1,x2,z2,2.3,0xE24B4A,0,0.2);m.visible=false;return m;}
+const V={axis:vol(180,75,1500,385),c2:vol(555,400,905,680),c3:vol(915,400,1285,680),furn:vol(1450,200,1850,600),conv:vol(325,420,545,1035)};
+const S={
+auto:{stop:[],doors:[],txt:'Automatikbetrieb: Alle Türen zugehalten, kein Zutritt. Der Gießroboter bedient beide Rotacaster, der Entnahmeroboter entnimmt aus beiden.'},
+t15:{stop:['axis'],doors:['T1','T5'],txt:'T1 oder T5 geöffnet (Z1/Z4, Abdampfplätze): Linearachse und beide Roboter stillgesetzt, weil sie sich die Achse teilen. Rotacaster und Förderer sind im Konzept hier nicht festgelegt (zu verifizieren).'},
+t2:{stop:['c2'],doors:['T2'],txt:'T2 geöffnet (Z2): Rotacaster 1 stillgesetzt. Die Roboter werden durch sichere Bereichsbegrenzung (SF-04) aus Z2 ferngehalten und bedienen weiter Rotacaster 2. Teilbetrieb ist noch ein offener Punkt.'},
+t3:{stop:['c3'],doors:['T3'],txt:'T3 geöffnet (Z3): Rotacaster 2 stillgesetzt. Die Roboter werden durch sichere Bereichsbegrenzung (SF-04) aus Z3 ferngehalten und bedienen weiter Rotacaster 1. Teilbetrieb ist noch ein offener Punkt.'},
+t4:{stop:['axis','furn'],doors:['T4'],txt:'T4 geöffnet (Z5 Ofen): im Foliensatz nicht festgelegt. Annahme hier: Gießroboter und Linearachse stoppen, damit auch der Entnahmeroboter. Ofenheizung bleibt an. Bitte im Team entscheiden.'},
+lv:{stop:['conv'],doors:[],txt:'Lichtvorhang am Austrag unterbrochen (SF-05): Förderer stoppt. Gussteile passieren durch Muting, Personen nicht. Der Rest der Zelle läuft weiter.'},
+estop:{stop:['axis','c2','c3','furn','conv'],doors:[],txt:'Not-Halt: Wirkbereich gesamte Gießzelle. Roboter, Achsen und Rotacaster Stopp Kat. 1, Förderer Kat. 0 (zu verifizieren). Erhalten bleiben Ofenheizung, Haltebremsen, Greiferdruck, Sperrventile und der Löffel in Transportlage.'}};
+const keys=Object.keys(S);let cur='auto';
+const btns=document.querySelectorAll('#states button');
+function setState(k){cur=k;const s=S[k];const st=n=>s.stop.includes(n);Object.keys(V).forEach(n=>V[n].visible=st(n));Object.keys(doorM).forEach(n=>doorM[n].material.color.setHex(s.doors.includes(n)?0x639922:0x2C2C2A));document.getElementById('status').textContent=s.txt;btns.forEach(b=>b.classList.toggle('on',b.dataset.s===k));const ax=!st('axis');F.al2.g.visible=ax&&!st('c2');F.zk2.g.visible=ax&&!st('c2');F.al3.g.visible=ax&&!st('c3');F.zk3.g.visible=ax&&!st('c3');F.out.g.visible=ax&&!st('conv');F.s1.g.visible=!st('c2');F.s2.g.visible=!st('c3');}
+btns.forEach(b=>b.onclick=()=>setState(b.dataset.s));
+setState('auto');
+function tog(id,grp,on,off){const b=document.getElementById(id);b.onclick=()=>{grp.visible=!grp.visible;b.textContent=grp.visible?on:off;b.classList.toggle('on',!grp.visible);};}
+tog('bFence',G.fence,'Zaun aus','Zaun an');
+tog('bSafety',G.safety,'Sicherheit aus','Sicherheit an');
+tog('bFlow',G.flow,'Fluss aus','Fluss an');
+tog('bLabels',G.labels,'Beschriftung aus','Beschriftung an');
+const bs=document.getElementById('bSpin');bs.onclick=()=>{controls.autoRotate=!controls.autoRotate;bs.classList.toggle('on',controls.autoRotate);};
+document.getElementById('bReset').onclick=()=>{camera.position.copy(home);controls.target.copy(tgt);};
+const bClean=document.getElementById('bClean');
+function clean(){stage.classList.toggle('clean');}
+bClean.onclick=clean;
+const bFull=document.getElementById('bFull');
+function isFull(){return document.fullscreenElement===stage||stage.classList.contains('max');}
+function syncFull(){bFull.textContent=isFull()?'Vollbild beenden (F)':'Vollbild (F)';fit();}
+function toggleFull(){
+  if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return;}
+  if(stage.classList.contains('max')){stage.classList.remove('max');syncFull();return;}
+  const p=stage.requestFullscreen?stage.requestFullscreen():null;
+  if(p&&p.catch){p.catch(()=>{stage.classList.add('max');syncFull();});}else{stage.classList.add('max');syncFull();}
+}
+bFull.onclick=toggleFull;
+document.addEventListener('fullscreenchange',syncFull);
+stage.addEventListener('dblclick',e=>{if(e.target===renderer.domElement)toggleFull();});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(k==='f'){toggleFull();}
+  else if(k==='h'){clean();}
+  else if(k==='escape'&&stage.classList.contains('max')){stage.classList.remove('max');syncFull();}
+  else if(/^[1-7]$/.test(k)){setState(keys[+k-1]);}
+});
+renderer.domElement.addEventListener('pointerdown',()=>{if(controls.autoRotate){controls.autoRotate=false;bs.classList.remove('on');}});
+function fit(){requestAnimationFrame(()=>{renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix();});}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+let tr=0,tf=0;const td=[0,1.5];
+const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(){const s=S[cur].stop;const sp=still?0.25:1;
+  if(!s.includes('axis'))tr+=0.008*sp;if(!s.includes('c2'))td[0]+=0.01*sp;if(!s.includes('c3'))td[1]+=0.01*sp;if(!s.includes('furn'))tf+=0.0015*sp;
+  drums[0].rotation.x=Math.sin(td[0]*0.8)*1.2;drums[1].rotation.x=Math.sin(td[1]*0.8)*1.2;turn.rotation.y=tf;
+  const k=(Math.sin(tr)+1)/2;let a=420,b=1060,c=740,d=1420;if(s.includes('c2'))c=1100;if(s.includes('c3'))b=760;
+  r1.position.x=X(a+k*(b-a));r4.position.x=X(c+k*(d-c));
+  tag1.position.set(r1.position.x,3.3,Z(230));tag4.position.set(r4.position.x,3.3,Z(230));
+  Object.values(F).forEach(f=>{if(f.g.visible){f.u=(f.u+0.0025*sp)%1;f.dot.position.copy(f.curve.getPoint(f.u));}});
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);}
+loop();
+}
+</script>
+</body>
+</html>
